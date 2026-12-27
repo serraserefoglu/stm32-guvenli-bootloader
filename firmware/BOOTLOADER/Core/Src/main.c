@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include "crc32.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -33,6 +34,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define APP_ADRES 0x08020000
+#define UYGULAMA_BOYUT 20084
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -140,6 +142,8 @@ int main(void)
       {
           uint32_t appStack = *(uint32_t*) APP_ADRES;
           uint32_t appReset = *(uint32_t*) (APP_ADRES + 4);
+          uint32_t crc = crc32_hesapla((uint8_t *) APP_ADRES, UYGULAMA_BOYUT);
+          printf("CRC: 0x%08lX\r\n", crc);
           printf("Stack: 0x%08lX  Reset: 0x%08lX\r\n", appStack, appReset);
           printf("Uygulamaya atlaniyor...\r\n");
 

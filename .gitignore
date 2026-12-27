@@ -12,3 +12,6 @@ __pycache__/
 *.db
 # CubeIDE debug ayarlari
 *.launch
+
+# PC testleri
+test/test_crc32
