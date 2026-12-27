@@ -342,10 +342,16 @@
 	</storageModule>
 	<storageModule moduleId="org.eclipse.cdt.make.core.buildtargets"/>
 	<storageModule moduleId="refreshScope" versionNumber="2">
+		<configuration configurationName="YUVA_A">
+			<resource resourceType="PROJECT" workspacePath="/UYGULAMA"/>
+		</configuration>
 		<configuration configurationName="Debug">
 			<resource resourceType="PROJECT" workspacePath="/UYGULAMA"/>
 		</configuration>
 		<configuration configurationName="Release">
+			<resource resourceType="PROJECT" workspacePath="/UYGULAMA"/>
+		</configuration>
+		<configuration configurationName="YUVA_B">
 			<resource resourceType="PROJECT" workspacePath="/UYGULAMA"/>
 		</configuration>
 	</storageModule>

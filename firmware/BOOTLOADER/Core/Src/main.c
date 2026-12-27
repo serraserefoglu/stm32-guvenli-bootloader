@@ -36,7 +36,7 @@
 /* USER CODE BEGIN PD */
 #define YUVA_A  0x08020000
 #define YUVA_B  0x08080000
-
+#define DENEME_HAKKI 3
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -129,6 +129,12 @@ void yuvaya_atla(uint32_t adres)
     uint32_t appStack = *(uint32_t *) adres;
     uint32_t appReset = *(uint32_t *)(adres + 4);
     printf("Atlaniyor: 0x%08lX (Reset: 0x%08lX)\r\n", adres, appReset);
+    IWDG->KR  = 0xCCCC;
+    IWDG->KR  = 0x5555;
+    IWDG->PR  = 4;
+    IWDG->RLR = 2000;
+    while (IWDG->SR != 0) {}
+    IWDG->KR  = 0xAAAA;
 
     void (*appBasla)(void) = (void (*)(void)) appReset;
 
@@ -181,6 +187,11 @@ int main(void)
   /* USER CODE BEGIN 2 */
   printf("Bootloader basladi\r\n");
 
+  __HAL_RCC_PWR_CLK_ENABLE();
+  HAL_PWR_EnableBkUpAccess();
+
+  printf("Sayac: %lu, Onayli surum: %lu\r\n", RTC->BKP0R, RTC->BKP1R);
+
 
       if (HAL_GPIO_ReadPin(USER_Btn_GPIO_Port, USER_Btn_Pin) == GPIO_PIN_SET)
       {
@@ -197,19 +208,56 @@ int main(void)
 
           uint32_t a_surum = ((const uygulama_bilgi_t *)(YUVA_A + 0x200))->surum;
           uint32_t b_surum = ((const uygulama_bilgi_t *)(YUVA_B + 0x200))->surum;
+          uint32_t secilen = 0;
+          uint32_t yedek = 0;
 
           if (a_iyi && b_iyi)              // ikisi de sağlam
           {
-              if (b_surum > a_surum)
-                  yuvaya_atla(YUVA_B);
-              else
-                  yuvaya_atla(YUVA_A);
+              if (b_surum > a_surum) {
+            	  secilen = YUVA_B;
+                  yedek = YUVA_A;
+              }
+              else {
+
+            	  secilen = YUVA_A;
+                  yedek = YUVA_B;
+              }
           }
+
           	  else if (a_iyi)
-        	  yuvaya_atla(YUVA_A);
+          		 secilen = YUVA_A;
 
           	  else if (b_iyi)
-        	  yuvaya_atla(YUVA_B);
+          		secilen = YUVA_B;
+          if (secilen != 0) {
+              uint32_t surum = ((const uygulama_bilgi_t *)(secilen + 0x200))->surum;
+
+              /* 1) Bu sürüm daha önce "iyiyim" dedi mi? Dediyse sorgusuz atla */
+              if (surum == RTC->BKP1R) {
+                  RTC->BKP0R = 0;
+                  yuvaya_atla(secilen);
+              }
+
+              /* 2) Sayaç başka bir sürüme mi ait? Öyleyse bu yeni sürüm, sıfırdan şans ver */
+              if (surum != RTC->BKP2R) {
+                  RTC->BKP2R = surum;
+                  RTC->BKP0R = 0;
+              }
+
+              /* 3) Deneme hakkı kaldıysa bir hak harca ve dene */
+              if (RTC->BKP0R < DENEME_HAKKI) {
+                  RTC->BKP0R = RTC->BKP0R + 1;
+                  printf("Deneme %lu/%d, surum %lu\r\n", RTC->BKP0R, DENEME_HAKKI, surum);
+                  yuvaya_atla(secilen);
+              }
+
+              /* 4) Buraya geldiysek hak bitti: bu sürüm kendini kanıtlayamadı */
+              printf("Surum %lu basarisiz, yedege donuluyor\r\n", surum);
+              if (yedek != 0) {
+                  yuvaya_atla(yedek);
+              }
+          }
+
 
           /* Buraya geldiysek iki yuva da kullanılamaz */
           printf("Gecerli uygulama yok, guncelleme modunda kaliniyor\r\n");

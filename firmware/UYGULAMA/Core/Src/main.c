@@ -128,8 +128,16 @@ int main(void)
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
   /* USER CODE BEGIN 2 */
-    char yuva = ((uint32_t)&uygulama_bilgi >= 0x08080000) ? 'B' : 'A';
+  char yuva = ((uint32_t)&uygulama_bilgi >= 0x08080000) ? 'B' : 'A';
   printf("Uygulama v%lu basladi, yuva %c\r\n", uygulama_bilgi.surum, yuva);
+  #if UYGULAMA_SURUM == 2
+    printf("Hatali surum: kilitleniyorum\r\n");
+    while (1) {}
+  #endif
+  __HAL_RCC_PWR_CLK_ENABLE();
+  HAL_PWR_EnableBkUpAccess();
+  RTC->BKP1R = uygulama_bilgi.surum;
+  printf("Onay verildi: surum %lu\r\n", uygulama_bilgi.surum);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -141,6 +149,7 @@ int main(void)
     /* USER CODE BEGIN 3 */
 	  HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
 	  HAL_Delay(500);
+	  IWDG->KR = 0xAAAA;
   }
   /* USER CODE END 3 */
 }
