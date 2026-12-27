@@ -33,7 +33,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define UYGULAMA_SURUM 3
+#define UYGULAMA_SURUM 4
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/

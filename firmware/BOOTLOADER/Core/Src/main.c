@@ -27,6 +27,7 @@
 #include "crc32.h"
 #include "uygulama_bilgi.h"
 #include "lwip/tcp.h"
+#include "monocypher-ed25519.h"
 
 /* USER CODE END Includes */
 
@@ -58,6 +59,10 @@ static uint32_t yazma_adresi = 0;   // bir sonraki baytın yazılacağı adres
 static uint32_t alinan = 0;         // toplam gelen bayt
 static volatile int aktarim_bitti = 0;
 static uint32_t bitis_zamani = 0;
+static const uint8_t ACIK_ANAHTAR[32] = {
+    0x7B, 0xAD, 0x40, 0x1A, 0x4C, 0x4E, 0xDC, 0xA3, 0xC6, 0xCD, 0x21, 0xE5, 0xAE, 0x7C, 0xBD, 0xFB,
+    0x4C, 0xF2, 0x6D, 0xB9, 0x28, 0xE3, 0x76, 0x03, 0xA4, 0x06, 0xDF, 0xF4, 0x6A, 0x21, 0x32, 0x0E
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -87,7 +92,7 @@ int yuva_gecerli_mi(uint32_t adres, char ad)
         printf("Yuva %c: uygulama yok\r\n", ad);
         return 0;
     }
-    if (bilgi->boyut < 0x210 || bilgi->boyut > 512 * 1024)
+    if (bilgi->boyut < 0x250 || bilgi->boyut > 512 * 1024)
     {
         printf("Yuva %c: boyut gecersiz\r\n", ad);
         return 0;
@@ -103,6 +108,20 @@ int yuva_gecerli_mi(uint32_t adres, char ad)
         printf("Yuva %c: CRC HATALI\r\n", ad);
         return 0;
     }
+
+    uint8_t ozet[64];
+    crypto_sha512_ctx ctx;
+    crypto_sha512_init(&ctx);
+    crypto_sha512_update(&ctx, (const uint8_t *) adres, 0x208);
+    crypto_sha512_update(&ctx, (const uint8_t *)(adres + 0x20C), 0x210 - 0x20C);
+    crypto_sha512_update(&ctx, (const uint8_t *)(adres + 0x250), bilgi->boyut - 0x250);
+    crypto_sha512_final(&ctx, ozet);
+
+    if (crypto_ed25519_check(bilgi->imza, ACIK_ANAHTAR, ozet, 64) != 0)
+    {
+        printf("Yuva %c: IMZA HATALI\r\n", ad);
+        return 0;
+     }
 
     printf("Yuva %c: gecerli, surum %lu\r\n", ad, bilgi->surum);
     return 1;
@@ -245,6 +264,29 @@ void sunucu_baslat(void)
 	tcp_accept(pcb, baglanti_kabul);
 	printf("Sunucu port 5000'de dinliyor\r\n");
 }
+
+void guncelleme_modu(void)
+{
+    printf("Guncelleme modu\r\n");
+
+    HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+    uint32_t hedef = hedef_yuva_sec();
+    printf("Hedef yuva:  %c\r\n", hedef == YUVA_A ? 'A' : 'B');
+
+    yuva_sil(hedef);
+    yazma_adresi = hedef;
+    printf("Ag hazir: 192.168.2.200\r\n");
+    sunucu_baslat();
+    while (1)
+    {
+        MX_LWIP_Process();
+
+        if (aktarim_bitti && HAL_GetTick() - bitis_zamani > 500) {
+            printf("Yeniden baslatiliyor...\r\n");
+            NVIC_SystemReset();
+        }
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -293,26 +335,7 @@ int main(void)
 
       if (HAL_GPIO_ReadPin(USER_Btn_GPIO_Port, USER_Btn_Pin) == GPIO_PIN_SET)
       {
-          printf("Guncelleme modu\r\n");
-
-          HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
-          uint32_t hedef = hedef_yuva_sec();
-          printf("Hedef yuva:  %c\r\n", hedef == YUVA_A ? 'A' : 'B');
-
-          yuva_sil(hedef);
-          yazma_adresi = hedef;
-          printf("Ag hazir: 192.168.2.200\r\n");
-          sunucu_baslat();
-          while (1)
-          {
-        	  MX_LWIP_Process();
-
-        	  if (aktarim_bitti && HAL_GetTick() - bitis_zamani > 500){
-        		  printf("Yeniden baslatiliyor... \r\n");
-        		  NVIC_SystemReset();
-        	  }
-
-          }
+          guncelleme_modu();
       }
       else
       {
@@ -373,10 +396,8 @@ int main(void)
 
 
           /* Buraya geldiysek iki yuva da kullanılamaz */
-          printf("Gecerli uygulama yok, guncelleme modunda kaliniyor\r\n");
-
-          HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
-          while (1) {}
+          printf("Gecerli uygulama yok, guncelleme moduna giriliyor\r\n");
+          guncelleme_modu();
       }
 
   /* USER CODE END 2 */
