@@ -1,12 +1,15 @@
 #include "crc32.h"
 
-#define CRC32_POLINOM  0xEDB88320 
+#define CRC32_POLINOM  0xEDB88320
 
-uint32_t crc32_hesapla(const uint8_t *veri, uint32_t uzunluk)
+uint32_t crc32_baslat(void)
 {
-    uint32_t crc = 0xFFFFFFFF;
+    return 0xFFFFFFFF;
+}
 
-    for (uint32_t i = 0; i < uzunluk; i++)
+uint32_t crc32_guncelle(uint32_t crc, const uint8_t *veri, uint32_t uzunluk)
+{
+   for (uint32_t i = 0; i < uzunluk; i++)
     {
          crc  ^= veri[i];
 
@@ -21,6 +24,17 @@ uint32_t crc32_hesapla(const uint8_t *veri, uint32_t uzunluk)
             }
         }
     }
+return crc;
+}
 
+uint32_t crc32_bitir(uint32_t crc)
+{
     return ~crc;
+}
+
+uint32_t crc32_hesapla(const uint8_t *veri, uint32_t uzunluk)
+{
+    uint32_t crc = crc32_baslat();
+    crc = crc32_guncelle(crc, veri, uzunluk);
+    return crc32_bitir(crc);
 }

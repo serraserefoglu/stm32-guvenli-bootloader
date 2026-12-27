@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include "crc32.h"
+#include "uygulama_bilgi.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -34,7 +35,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define APP_ADRES 0x08020000
-#define UYGULAMA_BOYUT 20084
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -140,10 +141,39 @@ int main(void)
       }
       else
       {
+        const uygulama_bilgi_t *bilgi = (const uygulama_bilgi_t *)(APP_ADRES + 0x200);
+
+          if (bilgi->sihirli != UYGULAMA_SIHIRLI)
+          {
+              printf("Gecerli uygulama yok\r\n");
+              HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+              while (1) {}
+          }
+                    if (bilgi->boyut < 0x20C || bilgi->boyut > 1920 * 1024)
+          {
+              printf("Boyut gecersiz\r\n");
+              HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+              while (1) {}
+          }
           uint32_t appStack = *(uint32_t*) APP_ADRES;
           uint32_t appReset = *(uint32_t*) (APP_ADRES + 4);
-          uint32_t crc = crc32_hesapla((uint8_t *) APP_ADRES, UYGULAMA_BOYUT);
-          printf("CRC: 0x%08lX\r\n", crc);
+          
+                    /* CRC: CRC alanı (0x208–0x20C) hariç, iki parça */
+          uint32_t crc = crc32_baslat();
+          crc = crc32_guncelle(crc, (const uint8_t *) APP_ADRES, 0x208);
+          crc = crc32_guncelle(crc, (const uint8_t *)(APP_ADRES + 0x20C), bilgi->boyut - 0x20C);
+          crc = crc32_bitir(crc);
+
+          printf("CRC hesaplanan: 0x%08lX  beklenen: 0x%08lX\r\n", crc, bilgi->crc);
+
+          if (crc != bilgi->crc)
+          {
+              printf("CRC HATALI, uygulamaya atlanmiyor\r\n");
+              HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+              while (1) {}
+          }
+          printf("CRC dogru\r\n");
+          
           printf("Stack: 0x%08lX  Reset: 0x%08lX\r\n", appStack, appReset);
           printf("Uygulamaya atlaniyor...\r\n");
 
