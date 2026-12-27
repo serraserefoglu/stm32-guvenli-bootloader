@@ -15,3 +15,5 @@ __pycache__/
 
 # PC testleri
 test/test_crc32
+firmware/**/YUVA_A/
+firmware/**/YUVA_B/

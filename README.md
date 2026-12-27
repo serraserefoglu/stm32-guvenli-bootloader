@@ -5,10 +5,16 @@ bozuksa çalıştırmaz; A/B yuvalarıyla güncelleme sırasında sorun olursa �
 
 ## Flash haritası (tek bank, 2 MB)
 
-| Bölge | Adres | Sektör | Boyut |
+| Sektör | Başlangıç | Boyut | Kime ait |
 |---|---|---|---|
-| Bootloader | 0x08000000 | 0–3 | 128 KB |
-| Uygulama (A) | 0x08020000 | 4– | – |
+| 0–3 | 0x08000000 | 4 × 32 KB | Bootloader |
+| 4 | 0x08020000 | 128 KB | Yuva A |
+| 5 | 0x08040000 | 256 KB | Yuva A |
+| 6 | 0x08080000 | 256 KB | Yuva B |
+| 7 | 0x080C0000 | 256 KB | Yuva B |
+
+- **Yuva A:** 0x08020000, 384 KB
+- **Yuva B:** 0x08080000, 512 KB
 
 ## Gereksinimler
 
