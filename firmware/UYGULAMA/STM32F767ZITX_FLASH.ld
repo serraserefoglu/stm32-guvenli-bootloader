@@ -60,6 +60,12 @@ SECTIONS
     . = ALIGN(4);
   } >FLASH
 
+  /* Kimlik karti: her zaman uygulamanin basindan 0x200 sonra */
+  .uygulama_bilgi ORIGIN(FLASH) + 0x200 :
+  {
+    KEEP(*(.uygulama_bilgi))
+  } >FLASH
+
   /* The program code and other data into "FLASH" Rom type memory */
   .text :
   {

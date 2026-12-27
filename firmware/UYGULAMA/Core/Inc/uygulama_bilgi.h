@@ -1,0 +1,14 @@
+#ifndef UYGULAMA_BILGI_H
+#define UYGULAMA_BILGI_H
+
+#include <stdint.h>
+
+#define UYGULAMA_SIHIRLI  0x474C4231u   // "1BLG": geçerli uygulama işareti
+
+typedef struct {
+    uint32_t sihirli;
+    uint32_t boyut;   // .bin'in bayt sayısı (script yazar)
+    uint32_t crc;     // CRC-32, bu alan hariç (script yazar)
+} uygulama_bilgi_t;
+
+#endif
