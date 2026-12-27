@@ -34,7 +34,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define APP_ADRES 0x08020000
+#define YUVA_A  0x08020000
+#define YUVA_B  0x08080000
 
 /* USER CODE END PD */
 
@@ -90,6 +91,56 @@ int __io_putchar(int ch){
     HAL_UART_Transmit(&huart3, (uint8_t*) &ch, 1, 100);
     return ch;
 }
+
+/* Yuva sağlamsa 1, değilse 0 döndürür. Nedenini ekrana yazar. */
+int yuva_gecerli_mi(uint32_t adres, char ad)
+{
+    const uygulama_bilgi_t *bilgi = (const uygulama_bilgi_t *)(adres + 0x200);
+
+    if (bilgi->sihirli != UYGULAMA_SIHIRLI)
+    {
+        printf("Yuva %c: uygulama yok\r\n", ad);
+        return 0;
+    }
+    if (bilgi->boyut < 0x210 || bilgi->boyut > 512 * 1024)
+    {
+        printf("Yuva %c: boyut gecersiz\r\n", ad);
+        return 0;
+    }
+
+    uint32_t crc = crc32_baslat();
+    crc = crc32_guncelle(crc, (const uint8_t *) adres, 0x208);
+    crc = crc32_guncelle(crc, (const uint8_t *)(adres + 0x20C), bilgi->boyut - 0x20C);
+    crc = crc32_bitir(crc);
+
+    if (crc != bilgi->crc)
+    {
+        printf("Yuva %c: CRC HATALI\r\n", ad);
+        return 0;
+    }
+
+    printf("Yuva %c: gecerli, surum %lu\r\n", ad, bilgi->surum);
+    return 1;
+}
+
+/* Verilen adresteki uygulamaya atlar. Geri dönmez. */
+void yuvaya_atla(uint32_t adres)
+{
+    uint32_t appStack = *(uint32_t *) adres;
+    uint32_t appReset = *(uint32_t *)(adres + 4);
+    printf("Atlaniyor: 0x%08lX (Reset: 0x%08lX)\r\n", adres, appReset);
+
+    void (*appBasla)(void) = (void (*)(void)) appReset;
+
+    HAL_RCC_DeInit();
+    HAL_DeInit();
+    SysTick->CTRL = 0;
+    SysTick->LOAD = 0;
+    SysTick->VAL  = 0;
+
+    __set_MSP(appStack);
+    appBasla();
+}
 /* USER CODE END 0 */
 
 /**
@@ -141,52 +192,29 @@ int main(void)
       }
       else
       {
-        const uygulama_bilgi_t *bilgi = (const uygulama_bilgi_t *)(APP_ADRES + 0x200);
+          int a_iyi = yuva_gecerli_mi(YUVA_A, 'A');
+          int b_iyi = yuva_gecerli_mi(YUVA_B, 'B');
 
-          if (bilgi->sihirli != UYGULAMA_SIHIRLI)
+          uint32_t a_surum = ((const uygulama_bilgi_t *)(YUVA_A + 0x200))->surum;
+          uint32_t b_surum = ((const uygulama_bilgi_t *)(YUVA_B + 0x200))->surum;
+
+          if (a_iyi && b_iyi)              // ikisi de sağlam
           {
-              printf("Gecerli uygulama yok\r\n");
-              HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
-              while (1) {}
+              if (b_surum > a_surum)
+                  yuvaya_atla(YUVA_B);
+              else
+                  yuvaya_atla(YUVA_A);
           }
-                    if (bilgi->boyut < 0x20C || bilgi->boyut > 1920 * 1024)
-          {
-              printf("Boyut gecersiz\r\n");
-              HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
-              while (1) {}
-          }
-          uint32_t appStack = *(uint32_t*) APP_ADRES;
-          uint32_t appReset = *(uint32_t*) (APP_ADRES + 4);
-          
-                    /* CRC: CRC alanı (0x208–0x20C) hariç, iki parça */
-          uint32_t crc = crc32_baslat();
-          crc = crc32_guncelle(crc, (const uint8_t *) APP_ADRES, 0x208);
-          crc = crc32_guncelle(crc, (const uint8_t *)(APP_ADRES + 0x20C), bilgi->boyut - 0x20C);
-          crc = crc32_bitir(crc);
+          	  else if (a_iyi)
+        	  yuvaya_atla(YUVA_A);
 
-          printf("CRC hesaplanan: 0x%08lX  beklenen: 0x%08lX\r\n", crc, bilgi->crc);
+          	  else if (b_iyi)
+        	  yuvaya_atla(YUVA_B);
 
-          if (crc != bilgi->crc)
-          {
-              printf("CRC HATALI, uygulamaya atlanmiyor\r\n");
-              HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
-              while (1) {}
-          }
-          printf("CRC dogru\r\n");
-          
-          printf("Stack: 0x%08lX  Reset: 0x%08lX\r\n", appStack, appReset);
-          printf("Uygulamaya atlaniyor...\r\n");
-
-          void (*appBasla)(void) = (void (*)(void)) appReset;
-
-          HAL_RCC_DeInit();
-          HAL_DeInit();
-          SysTick->CTRL = 0;
-          SysTick->LOAD = 0;
-          SysTick->VAL  = 0;
-
-          __set_MSP(appStack);
-          appBasla();
+          /* Buraya geldiysek iki yuva da kullanılamaz */
+          printf("Gecerli uygulama yok, guncelleme modunda kaliniyor\r\n");
+          HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+          while (1) {}
       }
 
   /* USER CODE END 2 */

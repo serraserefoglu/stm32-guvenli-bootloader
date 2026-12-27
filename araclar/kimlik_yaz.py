@@ -4,6 +4,7 @@ import zlib
 
 BILGI = 0x200
 SIHIRLI = 0x474C4231
+BILGI_BOYUT = 16          # sihirli + boyut + crc + surum
 
 elf = sys.argv[1]                      # örnek: UYGULAMA.elf
 bin_ = elf.replace(".elf", ".bin")     # aynı adla .bin
@@ -35,7 +36,7 @@ with open(bin_, "wb") as f:
 
 # 7. aynı 12 baytı .elf'teki kimlik kartı bölümüne de yaz
 with open(kimlik, "wb") as f:
-    f.write(veri[BILGI:BILGI + 12])
+        f.write(veri[BILGI:BILGI + BILGI_BOYUT])
 subprocess.run(["arm-none-eabi-objcopy",
                 "--update-section", f".uygulama_bilgi={kimlik}", elf], check=True)
 

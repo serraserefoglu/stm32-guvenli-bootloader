@@ -9,6 +9,7 @@ typedef struct {
     uint32_t sihirli;
     uint32_t boyut;   // .bin'in bayt sayısı (script yazar)
     uint32_t crc;     // CRC-32, bu alan hariç (script yazar)
+    uint32_t surum;   // uygulamanın sürüm numarası (1, 2, 3...)
 } uygulama_bilgi_t;
 
 #endif

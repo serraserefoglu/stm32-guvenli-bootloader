@@ -33,7 +33,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define UYGULAMA_SURUM 2
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -69,7 +69,8 @@ PCD_HandleTypeDef hpcd_USB_OTG_FS;
 
 /* USER CODE BEGIN PV */
 __attribute__((section(".uygulama_bilgi"), used))
-const uygulama_bilgi_t uygulama_bilgi = { UYGULAMA_SIHIRLI, 0, 0 };
+const uygulama_bilgi_t uygulama_bilgi = { UYGULAMA_SIHIRLI, 0, 0, UYGULAMA_SURUM};
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -127,7 +128,8 @@ int main(void)
   MX_USART3_UART_Init();
   MX_USB_OTG_FS_PCD_Init();
   /* USER CODE BEGIN 2 */
-  printf("Uygulama basladi (0x08020000)\r\n");
+    char yuva = ((uint32_t)&uygulama_bilgi >= 0x08080000) ? 'B' : 'A';
+  printf("Uygulama v%lu basladi, yuva %c\r\n", uygulama_bilgi.surum, yuva);
   /* USER CODE END 2 */
 
   /* Infinite loop */
