@@ -147,6 +147,87 @@ void yuvaya_atla(uint32_t adres)
     __set_MSP(appStack);
     appBasla();
 }
+int yuva_sil(uint32_t adres)
+{
+	uint32_t baslangic;
+
+	if (adres == YUVA_A)
+		baslangic = FLASH_SECTOR_4;
+	else if ( adres == YUVA_B)
+		baslangic = FLASH_SECTOR_6;
+	else
+		return 0;
+
+	printf("Yuva siliniyor... \r\n");
+
+	FLASH_EraseInitTypeDef sil;
+	sil.TypeErase    = FLASH_TYPEERASE_SECTORS;
+	sil.Sector       = baslangic;                     // başlangıç sektörü
+	sil.NbSectors    = 2;
+	sil.VoltageRange = FLASH_VOLTAGE_RANGE_3;   // 3.3V besleme
+	uint32_t hatali_sektor;
+
+	HAL_FLASH_Unlock();                         // flash yazmaya kilitli gelir, kilidi aç
+	HAL_StatusTypeDef s = HAL_FLASHEx_Erase(&sil, &hatali_sektor);
+	HAL_FLASH_Lock();                           // bitince tekrar kilitle
+
+	if (s == HAL_OK) {
+	    printf("Silindi\r\n");
+	    return 1;
+	}
+	printf("Silme HATASI, sektor: %lu\r\n", hatali_sektor);
+	return 0;
+}
+
+uint32_t hedef_yuva_sec(void)
+{
+	int a_iyi = yuva_gecerli_mi(YUVA_A, 'A');
+	int b_iyi = yuva_gecerli_mi(YUVA_B, 'B');
+	uint32_t a_surum = ((const uygulama_bilgi_t *)(YUVA_A + 0x200)) -> surum;
+	uint32_t b_surum = ((const uygulama_bilgi_t *)(YUVA_B + 0x200)) -> surum;
+
+	if (a_iyi && a_surum == RTC->BKP1R){
+		return YUVA_B;
+	}
+	if (b_iyi && b_surum == RTC->BKP1R){
+		return YUVA_A;
+	}
+	if (!a_iyi){
+		return YUVA_A;
+	}
+	if (!b_iyi){
+		return YUVA_B;
+	}
+	if (a_surum < b_surum){
+		return YUVA_A;
+	}
+	else {
+		return YUVA_B;
+	}
+}
+int flash_yaz(uint32_t adres, const uint8_t *veri, uint32_t uzunluk)
+{
+	if (adres < YUVA_A) {
+		return 0;
+	}
+	HAL_FLASH_Unlock();
+
+	for (uint32_t i=0; i < uzunluk; i += 4){
+		uint32_t kelime;
+		memcpy(&kelime, &veri[i], 4);
+
+		if(HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, adres + i, kelime) != HAL_OK){
+			HAL_FLASH_Lock();
+			return 0;
+		}
+
+	}
+	HAL_FLASH_Lock();
+	return 1;
+
+}
+
+
 /* USER CODE END 0 */
 
 /**
@@ -196,9 +277,24 @@ int main(void)
       if (HAL_GPIO_ReadPin(USER_Btn_GPIO_Port, USER_Btn_Pin) == GPIO_PIN_SET)
       {
           printf("Guncelleme modu\r\n");
+
           HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
+          uint32_t hedef = hedef_yuva_sec();
+          printf("Hedef yuva:  %c\r\n", hedef == YUVA_A ? 'A' : 'B');
+
+          yuva_sil(hedef);
+
+          const uint8_t test[8] = {'M','E','R','H','A','B','A','!'};
+          if (flash_yaz(hedef, test, 8)) {
+              printf("Yazildi\r\n");
+          }
+
+          printf("Okunan: %.8s\r\n", (const char *) hedef);
+          printf("Sonraki word: 0x%08lX\r\n", *(uint32_t *)(hedef + 8));
+
           while (1)
           {
+
           }
       }
       else
