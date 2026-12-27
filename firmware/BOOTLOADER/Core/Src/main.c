@@ -26,6 +26,8 @@
 #include <string.h>
 #include "crc32.h"
 #include "uygulama_bilgi.h"
+#include "lwip/tcp.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -52,7 +54,10 @@ UART_HandleTypeDef huart3;
 PCD_HandleTypeDef hpcd_USB_OTG_FS;
 
 /* USER CODE BEGIN PV */
-
+static uint32_t yazma_adresi = 0;   // bir sonraki baytın yazılacağı adres
+static uint32_t alinan = 0;         // toplam gelen bayt
+static volatile int aktarim_bitti = 0;
+static uint32_t bitis_zamani = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -192,11 +197,8 @@ int flash_yaz(uint32_t adres, const uint8_t *veri, uint32_t uzunluk)
 	}
 	HAL_FLASH_Unlock();
 
-	for (uint32_t i=0; i < uzunluk; i += 4){
-		uint32_t kelime;
-		memcpy(&kelime, &veri[i], 4);
-
-		if(HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, adres + i, kelime) != HAL_OK){
+	for (uint32_t i=0; i < uzunluk; i ++){
+		if(HAL_FLASH_Program(FLASH_TYPEPROGRAM_BYTE, adres + i, veri[i]) != HAL_OK){
 			HAL_FLASH_Lock();
 			return 0;
 		}
@@ -204,10 +206,45 @@ int flash_yaz(uint32_t adres, const uint8_t *veri, uint32_t uzunluk)
 	}
 	HAL_FLASH_Lock();
 	return 1;
+}
+
+static err_t veri_geldi(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
+{
+	if (p == NULL) {
+		printf("Baglanti kapandi, toplam %lu bayt alindi \r\n", alinan);
+		tcp_close(pcb);
+		aktarim_bitti = 1;
+		bitis_zamani = HAL_GetTick();
+		return ERR_OK;
+	}
+
+	for (struct pbuf *q = p; q != NULL; q = q->next) {
+		flash_yaz(yazma_adresi, (const uint8_t *)q->payload, q->len);
+		yazma_adresi += q->len;
+		alinan += q->len;
+	}
+
+	tcp_recved(pcb, p->tot_len);
+	pbuf_free(p);
+	return ERR_OK;
 
 }
 
+static err_t baglanti_kabul(void *arg, struct tcp_pcb *yeni, err_t err)
+{
+	printf("Baglanti geldi\r\n");
+	tcp_recv(yeni, veri_geldi);
+	return ERR_OK;
+}
 
+void sunucu_baslat(void)
+{
+	struct tcp_pcb *pcb = tcp_new();
+	tcp_bind(pcb, IP_ADDR_ANY, 5000);
+	pcb = tcp_listen(pcb);
+	tcp_accept(pcb, baglanti_kabul);
+	printf("Sunucu port 5000'de dinliyor\r\n");
+}
 /* USER CODE END 0 */
 
 /**
@@ -263,19 +300,17 @@ int main(void)
           printf("Hedef yuva:  %c\r\n", hedef == YUVA_A ? 'A' : 'B');
 
           yuva_sil(hedef);
-
-          const uint8_t test[8] = {'M','E','R','H','A','B','A','!'};
-          if (flash_yaz(hedef, test, 8)) {
-              printf("Yazildi\r\n");
-          }
-
-          printf("Okunan: %.8s\r\n", (const char *) hedef);
-          printf("Sonraki word: 0x%08lX\r\n", *(uint32_t *)(hedef + 8));
-
+          yazma_adresi = hedef;
           printf("Ag hazir: 192.168.2.200\r\n");
+          sunucu_baslat();
           while (1)
           {
         	  MX_LWIP_Process();
+
+        	  if (aktarim_bitti && HAL_GetTick() - bitis_zamani > 500){
+        		  printf("Yeniden baslatiliyor... \r\n");
+        		  NVIC_SystemReset();
+        	  }
 
           }
       }
@@ -339,6 +374,7 @@ int main(void)
 
           /* Buraya geldiysek iki yuva da kullanılamaz */
           printf("Gecerli uygulama yok, guncelleme modunda kaliniyor\r\n");
+
           HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_SET);
           while (1) {}
       }
