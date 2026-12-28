@@ -41,6 +41,7 @@
 #define YUVA_A  0x08020000
 #define YUVA_B  0x08080000
 #define DENEME_HAKKI 3
+#define GUNCELLEME_ISTEGI 0x47554E43
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -329,7 +330,12 @@ int main(void)
 
   __HAL_RCC_PWR_CLK_ENABLE();
   HAL_PWR_EnableBkUpAccess();
-
+  if (RTC->BKP3R == GUNCELLEME_ISTEGI)
+  {
+      RTC->BKP3R = 0;            // bir kere kullanılsın, sonraki açılışta tekrar girmesin
+      printf("Uygulama guncelleme istedi\r\n");
+      guncelleme_modu();
+  }
   printf("Sayac: %lu, Onayli surum: %lu\r\n", RTC->BKP0R, RTC->BKP1R);
 
 
